@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Minhas Leituras</title>
+  <meta name="description" content="Histórico e progresso de leitura sincronizado em tempo real com Google Sheets." />
+  <meta name="theme-color" content="#4f46e5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Leituras" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Tela de Configuração Inicial (URL do Apps Script + PIN) -->
+  <section id="setupView" class="setup-view hidden" aria-label="Configuração inicial">
+    <div class="setup-card">
+      <div class="setup-logo" aria-hidden="true">
+        <img src="./icons/icon-192.png" alt="" width="64" height="64" />
+      </div>
+      <h1>Minhas Leituras</h1>
+      <p class="setup-subtitle">
+        Conecte sua planilha do Google Sheets informando a URL do App da Web do Apps Script e o seu PIN pessoal.
+      </p>
+
+      <form id="setupForm" class="form-stack" novalidate>
+        <div class="field">
+          <label for="setupUrl">URL do Apps Script (/exec)</label>
+          <input
+            id="setupUrl"
+            type="url"
+            inputmode="url"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            autocomplete="off"
+            required
+          />
+        </div>
+        <div class="field">
+          <label for="setupPin">PIN de acesso</label>
+          <input
+            id="setupPin"
+            type="password"
+            inputmode="numeric"
+            placeholder="Seu PIN configurado no Apps Script"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+        <p id="setupError" class="form-error hidden" role="alert"></p>
+        <button id="setupSubmitBtn" type="submit" class="btn btn-primary btn-full">
+          Conectar planilha
+        </button>
+      </form>
+
+      <p class="setup-footnote">
+        As credenciais ficam salvas apenas neste dispositivo (localStorage) e nunca são enviadas para terceiros.
+      </p>
+    </div>
+  </section>
+
+  <!-- Aplicação Principal -->
+  <div id="appView" class="app-shell hidden">
+    <header class="app-header">
+      <div class="header-left">
+        <div class="brand-row">
+          <h1 class="app-title">Minhas Leituras</h1>
+          <span id="syncPill" class="sync-pill sync-ok" role="status" aria-live="polite">
+            <span class="sync-dot"></span>
+            <span id="syncLabel">Sincronizado</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="installBtn" class="icon-btn icon-btn-accent hidden" type="button" title="Instalar app" aria-label="Instalar aplicativo">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button id="refreshBtn" class="icon-btn" type="button" title="Atualizar agora" aria-label="Atualizar dados da planilha">
+          <svg id="refreshIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        </button>
+        <button id="themeBtn" class="icon-btn" type="button" title="Alternar tema" aria-label="Alternar tema claro/escuro">
+          <svg id="themeIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+        <button id="settingsBtn" class="icon-btn" type="button" title="Configurações" aria-label="Abrir configurações">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dica de instalação no iOS Safari -->
+    <div id="iosInstallBanner" class="banner banner-info hidden">
+      <span>Para instalar no iPhone: toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>.</span>
+      <button id="dismissIosBanner" class="banner-close" type="button" aria-label="Fechar aviso">&times;</button>
+    </div>
+
+    <!-- Banner de pendências offline -->
+    <div id="queueBanner" class="banner banner-warn hidden">
+      <span id="queueBannerText">Alterações salvas offline aguardando conexão.</span>
+      <button id="flushQueueBtn" class="btn-link" type="button">Sincronizar</button>
+    </div>
+
+    <main class="main-content">
+      <!-- Dashboard KPI (Linha 1 da planilha) -->
+      <section class="kpi-grid" aria-label="Resumo geral de leitura">
+        <article class="kpi-card">
+          <span class="kpi-label">Concluídos</span>
+          <strong id="kpiCompleted" class="kpi-value">—</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Páginas lidas</span>
+          <strong id="kpiPages" class="kpi-value">—</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Progresso médio</span>
+          <strong id="kpiPercent" class="kpi-value">—</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Média págs/dia</span>
+          <strong id="kpiSpeed" class="kpi-value">—</strong>
+        </article>
+      </section>
+
+      <!-- Busca, Filtros e Ordenação -->
+      <section class="controls" aria-label="Filtros e busca">
+        <div class="search-row">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="searchInput" type="search" placeholder="Buscar livro ou autor" autocomplete="off" />
+          </div>
+          <select id="sortSelect" class="sort-select" aria-label="Ordenar livros">
+            <option value="lastRead">Última leitura</option>
+            <option value="progress">Progresso (%)</option>
+            <option value="title">Título (A–Z)</option>
+            <option value="sheet">Ordem da planilha</option>
+          </select>
+        </div>
+
+        <div class="filter-chips" role="tablist" aria-label="Filtrar por status">
+          <button class="chip active" data-filter="reading" role="tab" aria-selected="true" type="button">
+            Em andamento <span id="countReading" class="chip-count">0</span>
+          </button>
+          <button class="chip" data-filter="completed" role="tab" aria-selected="false" type="button">
+            Concluídos <span id="countCompleted" class="chip-count">0</span>
+          </button>
+          <button class="chip" data-filter="all" role="tab" aria-selected="false" type="button">
+            Todos <span id="countAll" class="chip-count">0</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Lista de Livros -->
+      <section id="bookList" class="book-list" aria-live="polite"></section>
+    </main>
+
+    <!-- FAB Adicionar Livro -->
+    <button id="addBookFab" class="fab" type="button" aria-label="Adicionar novo livro">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+  </div>
+
+  <!-- Bottom Sheet: Atualização Rápida de Página -->
+  <div id="quickSheet" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="quickTitle">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <h2 id="quickTitle" class="sheet-title">Atualizar página</h2>
+          <p id="quickAuthor" class="sheet-subtitle"></p>
+        </div>
+        <button class="icon-btn" data-close-modal="quickSheet" type="button" aria-label="Fechar">&times;</button>
+      </div>
+
+      <form id="quickForm" class="form-stack">
+        <div class="quick-progress-box">
+          <div class="quick-progress-meta">
+            <span id="quickPageSummary">0 / 0 págs</span>
+            <strong id="quickPercentPreview">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div id="quickProgressBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="stepper-grid">
+          <button type="button" class="stepper-btn" data-delta="-1">-1</button>
+          <button type="button" class="stepper-btn" data-delta="1">+1</button>
+          <button type="button" class="stepper-btn" data-delta="5">+5</button>
+          <button type="button" class="stepper-btn" data-delta="10">+10</button>
+          <button type="button" class="stepper-btn" data-delta="25">+25</button>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="quickPageInput">Página atual</label>
+            <input id="quickPageInput" type="number" inputmode="numeric" min="0" required />
+          </div>
+          <div class="field">
+            <label for="quickDateInput">Última leitura</label>
+            <input id="quickDateInput" type="date" required />
+          </div>
+        </div>
+
+        <div class="sheet-actions">
+          <button id="quickCompleteBtn" type="button" class="btn btn-secondary">
+            Concluir (100%)
+          </button>
+          <button id="quickSaveBtn" type="submit" class="btn btn-primary">
+            Salvar progresso
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet: Adicionar / Editar Livro -->
+  <div id="bookSheet" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bookSheetTitle">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h2 id="bookSheetTitle" class="sheet-title">Novo livro</h2>
+        <button class="icon-btn" data-close-modal="bookSheet" type="button" aria-label="Fechar">&times;</button>
+      </div>
+
+      <form id="bookForm" class="form-stack">
+        <div class="field">
+          <label for="bookTitleInput">Livro *</label>
+          <input id="bookTitleInput" type="text" placeholder="Ex: Arquitetura Limpa" required />
+        </div>
+        <div class="field">
+          <label for="bookAuthorInput">Autor</label>
+          <input id="bookAuthorInput" type="text" placeholder="Ex: Robert C. Martin" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="bookTotalInput">Páginas totais *</label>
+            <input id="bookTotalInput" type="number" inputmode="numeric" min="1" required />
+          </div>
+          <div class="field">
+            <label for="bookCurrentInput">Página atual</label>
+            <input id="bookCurrentInput" type="number" inputmode="numeric" min="0" value="0" required />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="bookStartInput">Início da leitura</label>
+            <input id="bookStartInput" type="date" />
+          </div>
+          <div class="field">
+            <label for="bookLastInput">Última leitura</label>
+            <input id="bookLastInput" type="date" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="bookEndInput">Fim da leitura (preenchido ao concluir)</label>
+          <input id="bookEndInput" type="date" />
+        </div>
+
+        <p id="bookFormError" class="form-error hidden" role="alert"></p>
+
+        <div class="sheet-actions">
+          <button id="deleteBookTriggerBtn" type="button" class="btn btn-danger hidden">
+            Excluir
+          </button>
+          <button id="bookSaveBtn" type="submit" class="btn btn-primary btn-grow">
+            Salvar livro
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmação de Exclusão -->
+  <div id="deleteModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="dialog-card">
+      <h2 id="deleteModalTitle">Excluir livro?</h2>
+      <p id="deleteModalMessage" class="dialog-message"></p>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-secondary" data-close-modal="deleteModal">Cancelar</button>
+        <button id="confirmDeleteBtn" type="button" class="btn btn-danger">Excluir definitivamente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet: Configurações -->
+  <div id="settingsSheet" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h2 id="settingsTitle" class="sheet-title">Configurações</h2>
+        <button class="icon-btn" data-close-modal="settingsSheet" type="button" aria-label="Fechar">&times;</button>
+      </div>
+
+      <div class="settings-meta">
+        <div class="meta-line"><span>Planilha:</span><strong id="settingsSheetInfo">—</strong></div>
+        <div class="meta-line"><span>Última sincronização:</span><strong id="settingsLastSync">—</strong></div>
+        <div class="meta-line"><span>Pendências offline:</span><strong id="settingsQueueCount">0</strong></div>
+      </div>
+
+      <form id="settingsForm" class="form-stack">
+        <div class="field">
+          <label for="settingsUrl">URL do Apps Script (/exec)</label>
+          <input id="settingsUrl" type="url" inputmode="url" required />
+        </div>
+        <div class="field">
+          <label for="settingsPin">PIN de acesso</label>
+          <input id="settingsPin" type="password" inputmode="numeric" required />
+        </div>
+        <div class="sheet-actions">
+          <button id="disconnectBtn" type="button" class="btn btn-danger">Desconectar</button>
+          <button id="saveSettingsBtn" type="submit" class="btn btn-primary btn-grow">Salvar e testar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
