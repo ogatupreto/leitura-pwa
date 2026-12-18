@@ -15,13 +15,15 @@ Aplicativo web instalável (**PWA**) com interface mobile-first sincronizado em 
 
 1. Acesse [script.google.com](https://script.google.com) e clique em **Novo projeto**.
 2. Renomeie o projeto para **Minhas Leituras API**.
-3. Substitua todo o conteúdo de `Código.gs` pelo conteúdo de [`apps-script/Code.gs`](./apps-script/Code.gs) *(o `SPREADSHEET_ID` e a aba `linhas` já estão configurados)*.
-4. Na função `definirMeuPin()`, troque `'123456'` pelo seu **PIN pessoal** (mínimo 4 caracteres), salve (`Ctrl+S`), selecione **`definirMeuPin`** no menu superior e clique em **Executar** uma vez *(autorize o acesso à sua planilha quando solicitado)*.
-5. Clique em **Implantar > Nova implantação**:
+3. Substitua todo o conteúdo de `Código.gs` pelo conteúdo de [`apps-script/Code.gs`](./apps-script/Code.gs) *(o `SPREADSHEET_ID` e a aba `linhas` precisam ser configurados)*.
+4. Na variável `CONFIG`, troque o valor de `SPREADSHEET_ID` pelo ID real da planilha que vai utilizar. Faça uma cópia do modelo da planilha [AQUI](https://docs.google.com/spreadsheets/d/1DunYRJR0NV2R96T3gFNeQkEKJCniCg5fe2EPZAYl4f4/copy). 
+A Id da planilha você encontra no link, no o trecho `https://...spreadsheets/d/ID_DA_PLANILHA/edit`
+5. Na função `definirMeuPin()`, troque `'123456'` pelo seu **PIN pessoal** (mínimo 4 caracteres), salve (`Ctrl+S`), selecione **`definirMeuPin`** no menu superior e clique em **Executar** uma vez *(autorize o acesso à sua planilha quando solicitado)*.
+6. Clique em **Implantar > Nova implantação**:
    - Tipo: **App da Web**
    - Executar como: **Eu**
    - Quem pode acessar: **Qualquer pessoa** *(o acesso real é protegido pelo seu PIN via `ScriptProperties`)*
-6. Clique em **Implantar** e copie a **URL do app da Web** (termina em `/exec`).
+7. Clique em **Implantar** e copie a **URL do app da Web** (termina em `/exec`).
 
 ## Como usar e instalar o PWA no celular
 
